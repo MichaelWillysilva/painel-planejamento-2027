@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planejamento 2027 · Painel de Gestão — SMS Contagem</title>
+
+<!-- Tailwind via CDN (não precisa de build) -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+  body { font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; background: #f4f5fb; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; background:
+    radial-gradient(circle at 12% 8%, rgba(124,58,237,.10), transparent 22rem),
+    radial-gradient(circle at 88% 14%, rgba(37,99,235,.08), transparent 26rem),
+    radial-gradient(circle at 70% 90%, rgba(6,182,212,.06), transparent 24rem); }
+  ::selection { background: #ddd6fe; color: #312e81; }
+  #loginOverlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: linear-gradient(135deg, #172554, #4c1d95 55%, #7c3aed); }
+  #loginOverlay.hidden { display: none; }
+  .login-card { width: 100%; max-width: 390px; border: 1px solid rgba(255,255,255,.18); border-radius: 1.25rem; background: rgba(255,255,255,.96); box-shadow: 0 24px 60px rgba(15,23,42,.35); padding: 1.5rem; }
+  .login-card input { width: 100%; margin-top: .5rem; border: 1px solid #cbd5e1; border-radius: .75rem; padding: .75rem .875rem; outline: none; }
+  .login-card input:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,.15); }
+  .login-card button { width: 100%; margin-top: 1rem; border: 0; border-radius: .75rem; padding: .75rem 1rem; color: white; font-weight: 800; background: linear-gradient(135deg, #7c3aed, #2563eb); cursor: pointer; }
+  .login-card button:hover { filter: brightness(1.08); }
+  #loginErro { min-height: 1.25rem; margin-top: .75rem; color: #be123c; font-size: .875rem; }
+  /* Scroll horizontal do Kanban */
+  .kanban-scroll { scrollbar-width: thin; }
+  /* Cartões */
+  .card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; cursor: grab; animation: cardEnter .38s both cubic-bezier(.2,.75,.25,1); }
+  .card:hover { transform: translateY(-4px) scale(1.015); box-shadow: 0 14px 28px rgba(30,41,59,.18); }
+  .card.dragging { opacity: .4; transform: rotate(2deg); }
+  @keyframes cardEnter { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+  /* Coluna destacada ao arrastar por cima */
+  .col-drop { transition: transform .18s ease, filter .18s ease, box-shadow .18s ease; }
+  .col-drop:hover { filter: brightness(1.025); box-shadow: 0 12px 28px rgba(30,41,59,.12); }
+  .col-drop.over { outline: 3px dashed rgba(255,255,255,.9); outline-offset: -6px; filter: brightness(1.08); transform: translateY(-3px); box-shadow: 0 18px 34px rgba(30,41,59,.18); }
+  /* Linha da tabela */
+  .row-click { cursor: pointer; transition: background .15s ease, transform .15s ease; }
+  .row-click:hover td { background: #eef2ff; }
+  .row-click:active td { background: #e0e7ff; }
+  /* Indicadores */
+  .stat-card { transition: transform .18s ease, box-shadow .18s ease; animation: statEnter .42s both cubic-bezier(.2,.75,.25,1); }
+  .stat-card:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(30,41,59,.12); }
+  .stat-card .stat-icon { transition: transform .25s cubic-bezier(.2,.75,.25,1); }
+  .stat-card:hover .stat-icon { transform: rotate(-5deg) scale(1.08); }
+  .stat-progress { height: 4px; border-radius: 999px; overflow: hidden; background: rgba(148,163,184,.25); }
+  .stat-progress span { display: block; height: 100%; border-radius: inherit; transform-origin: left; animation: progressIn .7s both ease-out; }
+  @keyframes statEnter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes progressIn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  /* Toast e visualização */
+  #toast { animation: toastIn .24s both cubic-bezier(.2,.75,.25,1); }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 12px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+  #filters { transition: box-shadow .18s ease; }
+  #filters:focus-within { box-shadow: 0 10px 26px rgba(124,58,237,.10); }
+  button, select, input, textarea { transition: box-shadow .15s ease, border-color .15s ease, transform .15s ease, filter .15s ease; }
+  button:active { transform: scale(.97); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  }
+  /* Animação do modal */
+  @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+  .pop { animation: pop .18s ease-out; }
+  /* Impressão: esconde controles */
+  @media print { header .no-print, #filters, #toast { display: none !important; } }
+</style>
+</head>
+
+<body class="min-h-screen text-slate-800">
+
+<div id="loginOverlay">
+  <form id="loginForm" class="login-card" autocomplete="off">
+    <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white text-xl font-bold shadow mx-auto"
+         style="background:linear-gradient(135deg,#7c3aed,#2563eb 55%,#06b6d4)">P</div>
+    <h2 class="text-xl font-extrabold text-slate-800 text-center mt-3">Acesso restrito</h2>
+    <p class="text-sm text-slate-500 text-center mt-1">Planejamento 2027 · SMS Contagem</p>
+    <label class="block text-sm font-bold text-slate-600 mt-5">
+      Senha
+      <input id="loginSenha" type="password" autocomplete="current-password" aria-label="Senha" required>
+    </label>
+    <button type="submit">Entrar</button>
+    <p id="loginErro" role="alert"></p>
+  </form>
+</div>
+
+<!-- ============================ CABEÇALHO ============================ -->
+<header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 shadow-sm">
+  <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+    <div class="flex items-center gap-3 mr-auto">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white text-xl font-bold shadow"
+           style="background:linear-gradient(135deg,#7c3aed,#2563eb 55%,#06b6d4)">P</div>
+      <div>
+        <h1 class="text-lg font-extrabold leading-tight">Planejamento 2027</h1>
+        <p class="text-xs text-slate-500">Painel de Gestão · Secretaria de Saúde de Contagem</p>
+      </div>
+    </div>
+
+    <!-- Alternância de visualização -->
+    <div class="inline-flex rounded-xl bg-slate-100 p-1 no-print" role="tablist">
+      <button id="btnKanban" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition" onclick="setView('kanban')">▦ Kanban</button>
+      <button id="btnLista" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition" onclick="setView('lista')">☰ Lista 5W2H</button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 no-print">
+      <button onclick="openModal()" class="px-4 py-2 rounded-xl text-sm font-bold text-white shadow hover:brightness-110"
+              style="background:linear-gradient(135deg,#7c3aed,#2563eb)">+ Nova ação</button>
+      <button onclick="exportJSON()" class="px-3 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-200 hover:bg-slate-50">⬇ JSON</button>
+      <button onclick="exportCSV()" class="px-3 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-200 hover:bg-slate-50">⬇ CSV</button>
+      <label class="px-3 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer">
+        ⬆ Importar
+        <input id="fileImport" type="file" accept=".json,.csv" class="hidden">
+      </label>
+      <button onclick="resetData()" title="Restaurar as 32 ações originais" class="px-3 py-2 rounded-xl text-sm font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50">↺ Restaurar</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-[1600px] mx-auto px-4 py-5 space-y-5">
+
+  <!-- ============================ INDICADORES ============================ -->
+  <section id="stats" class="grid grid-cols-2 md:grid-cols-5 gap-3"></section>
+
+  <!-- ============================ FILTROS ============================ -->
+  <section id="filters" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-center gap-3">
+    <div class="relative flex-1 min-w-[220px]">
+      <span class="absolute left-3 top-2.5 text-slate-400">🔍</span>
+      <input id="fSearch" type="search" placeholder="Buscar por texto (ação, local, responsável…)"
+             class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-violet-400 text-sm">
+    </div>
+    <select id="fEixo" class="py-2 px-3 rounded-xl border border-slate-200 text-sm bg-white"></select>
+    <select id="fQuem" class="py-2 px-3 rounded-xl border border-slate-200 text-sm bg-white max-w-[260px]"></select>
+    <select id="fPrazo" class="py-2 px-3 rounded-xl border border-slate-200 text-sm bg-white"></select>
+    <button onclick="clearFilters()" class="py-2 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Limpar filtros</button>
+    <span id="countInfo" class="text-xs text-slate-500 ml-auto"></span>
+  </section>
+
+  <!-- ============================ VISÕES ============================ -->
+  <section id="viewKanban"></section>
+  <section id="viewLista" class="hidden"></section>
+</main>
+
+<!-- ============================ MODAL ============================ -->
+<div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50">
+  <div class="pop bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto">
+    <div id="modalBar" class="h-2 rounded-t-2xl"></div>
+    <div class="p-5">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <h2 id="modalTitle" class="text-lg font-extrabold">Detalhes da ação</h2>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Fechar">×</button>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4 text-sm">
+        <label class="md:col-span-2 block"><span class="font-bold text-slate-600">O quê <small class="font-normal text-slate-400">(What)</small></span>
+          <input id="mOque" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none"></label>
+
+        <label class="md:col-span-2 block"><span class="font-bold text-slate-600">Por quê <small class="font-normal text-slate-400">(Why)</small></span>
+          <textarea id="mPorque" rows="2" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none"></textarea></label>
+
+        <label class="block"><span class="font-bold text-slate-600">Onde <small class="font-normal text-slate-400">(Where)</small></span>
+          <input id="mOnde" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none"></label>
+
+        <label class="block"><span class="font-bold text-slate-600">Quando <small class="font-normal text-slate-400">(When — mês/ano)</small></span>
+          <input id="mQuando" type="month" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none"></label>
+
+        <label class="md:col-span-2 block"><span class="font-bold text-slate-600">Quem <small class="font-normal text-slate-400">(Who — separe áreas com “ / ”)</small></span>
+          <input id="mQuem" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none"></label>
+
+        <label class="block"><span class="font-bold text-slate-600">Como / Status <small class="font-normal text-slate-400">(How)</small></span>
+          <select id="mStatus" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white"></select></label>
+
+        <label class="block"><span class="font-bold text-slate-600">Eixo temático</span>
+          <select id="mEixo" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white"></select></label>
+
+        <label class="md:col-span-2 block"><span class="font-bold text-slate-600">Como — detalhes e observações</span>
+          <textarea id="mObs" rows="3" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none"></textarea></label>
+
+        <label class="md:col-span-2 block"><span class="font-bold text-slate-600">Quanto / Fonte <small class="font-normal text-slate-400">(How much)</small></span>
+          <input id="mQuanto" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none"></label>
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
+        <button id="btnDelete" onclick="deleteAction()" class="px-4 py-2 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50">🗑 Excluir</button>
+        <div class="flex gap-2 ml-auto">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200">Cancelar</button>
+          <button onclick="saveAction()" class="px-5 py-2 rounded-xl text-sm font-bold text-white hover:brightness-110"
+                  style="background:linear-gradient(135deg,#7c3aed,#2563eb)">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Aviso (toast) -->
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2 rounded-xl bg-slate-900 text-white text-sm shadow-lg"></div>
+
+<script>
+/* =====================================================================
+   1) CONFIGURAÇÕES: STATUS (colunas) E EIXOS (etiquetas)
+   ===================================================================== */
+const STATUS = {
+  planejamento: { label: 'Planejamento',          color: '#f59e0b', soft: '#fff7e6', icon: '📝' }, // amarelo/laranja
+  andamento:    { label: 'Em andamento',          color: '#2563eb', soft: '#e8f0ff', icon: '🚀' }, // azul
+  pendencia:    { label: 'Com Pendência / Atenção', color: '#7c3aed', soft: '#f1e9ff', icon: '⚠️' }, // roxo
+  concluido:    { label: 'Concluído / OK',        color: '#16a34a', soft: '#e7f8ed', icon: '✅' }  // verde
+};
+
+const EIXOS = {
+  e1:    { label: 'Eixo 1 · Obras, Infraestrutura e Equipamentos', short: 'Obras e Infraestrutura', color: '#f97316', soft: '#ffedd5' }, // laranja
+  e2:    { label: 'Eixo 2 · Tecnologia, Sistemas e Processos',     short: 'Tecnologia e Sistemas',  color: '#38bdf8', soft: '#e0f4ff' }, // azul claro
+  e3:    { label: 'Eixo 3 · Pessoas, Gestão e Capacitação',        short: 'Pessoas e Capacitação',  color: '#14b8a6', soft: '#d9f7f2' }, // verde-água
+  e4:    { label: 'Eixo 4 · Assistência à Saúde e Regulação',      short: 'Assistência e Regulação',color: '#f43f5e', soft: '#ffe4ea' }, // rosa/vermelho
+  extra: { label: 'Demandas Extras',                               short: 'Demandas Extras',        color: '#a78bfa', soft: '#ede9fe' }  // lilás
+};
+
+/* =====================================================================
+   2) DADOS INICIAIS (32 ações do arquivo Planejamento_2027.docx)
+   Campos: id, eixo, oque, porque, onde, quando (AAAA-MM), quem,
+           status, quanto, obs (detalhes do "Como")
+   ===================================================================== */
+const DADOS_INICIAIS = [
+  /* ---------- EIXO 1 · Obras, Infraestrutura e Equipamentos (12) ---------- */
+  { id:'a01', eixo:'e1', oque:'Reforma da UBS Água Branca', porque:'Melhorar a estrutura física e o acolhimento na Atenção Primária.', onde:'Regional Eldorado / Água Branca', quando:'2026-12', quem:'Diretoria de Infraestrutura / Obras', status:'andamento', quanto:'A definir na base', obs:'Execução final de obra.' },
+  { id:'a02', eixo:'e1', oque:'Aquisição de equipamentos (UPAs e HMC)', porque:'Ampliar a capacidade de suporte crítico (12 ventiladores, 35 monitores, 2 ultrassons).', onde:'UPAs e Hospital Municipal (HMC)', quando:'2026-12', quem:'Diretoria de Urgência e Emergência / Compras', status:'concluido', quanto:'A definir na base', obs:'No documento: Planejamento, marcado como OK na revisão.' },
+  { id:'a03', eixo:'e1', oque:'Implantação do Insetário de Contagem', porque:'Fortalecer o controle vetorial e a vigilância epidemiológica.', onde:'Vigilância em Saúde', quando:'2026-12', quem:'Diretoria de Vigilância em Saúde', status:'concluido', quanto:'A definir na base', obs:'No documento: Em andamento, marcado como OK.' },
+  { id:'a04', eixo:'e1', oque:'Construção da UPA Petrolândia', porque:'Expandir a rede de urgência e emergência na região.', onde:'Regional Petrolândia', quando:'2027-12', quem:'Diretoria de Infraestrutura / Obras', status:'andamento', quanto:'A definir na base', obs:'Acompanhamento de cronograma físico.' },
+  { id:'a05', eixo:'e1', oque:'Construção da UBS Tropical', porque:'Ampliar a cobertura da Estratégia Saúde da Família.', onde:'Bairro Tropical', quando:'2027-12', quem:'Diretoria de Atenção Primária / Obras', status:'andamento', quanto:'A definir na base', obs:'' },
+  { id:'a06', eixo:'e1', oque:'Construção da UBS Vale das Orquídeas', porque:'Ampliar o acesso à Atenção Primária na região.', onde:'Vale das Orquídeas', quando:'2027-12', quem:'Diretoria de Atenção Primária / Obras', status:'andamento', quanto:'A definir na base', obs:'' },
+  { id:'a07', eixo:'e1', oque:'Implantação de 2 novas UATs', porque:'Expandir a capacidade de Unidades de Atendimento Transitório.', onde:'Rede de Urgência / Hospitalar', quando:'2027-12', quem:'Diretoria de Atenção Especializada / Urgência', status:'andamento', quanto:'A definir na base', obs:'' },
+  { id:'a08', eixo:'e1', oque:'Farmácia Ressaca', porque:'Descentralizar e qualificar o acesso a medicamentos na regional.', onde:'Regional Ressaca', quando:'2027-12', quem:'Assistência Farmacêutica / Obras', status:'planejamento', quanto:'A definir na base', obs:'Definição de imóvel/projeto.' },
+  { id:'a09', eixo:'e1', oque:'Aquisição de Tomógrafo para o HMC', porque:'Garantir autonomia diagnóstica por imagem de alta complexidade.', onde:'Hospital Municipal de Contagem', quando:'2028-07', quem:'Diretoria do HMC / Compras', status:'andamento', quanto:'R$ 2 milhões (MS / Emenda / Estado)', obs:'Tramitação de recursos externos.' },
+  { id:'a10', eixo:'e1', oque:'Construção CAPS I e CAPS Eldorado', porque:'Fortalecer a Rede de Atenção Psicossocial (RAPS).', onde:'Regional Eldorado / Sede', quando:'2028-07', quem:'Coordenação de Saúde Mental / Obras', status:'andamento', quanto:'A definir na base', obs:'Nota no documento: 06/28. Articulação/parceria anotada: PUC.' },
+  { id:'a11', eixo:'e1', oque:'UBS Flamengo — Nova Estrutura', porque:'Substituir/modernizar a estrutura atual para atender à demanda.', onde:'Bairro Flamengo', quando:'2028-07', quem:'Diretoria de Atenção Primária / Obras', status:'andamento', quanto:'A definir na base', obs:'' },
+  { id:'a12', eixo:'e1', oque:'UBS Tijuca', porque:'Estruturar nova unidade básica de saúde.', onde:'Bairro Tijuca', quando:'2028-07', quem:'Diretoria de Atenção Primária / Obras', status:'planejamento', quanto:'A definir na base', obs:'Estudo de terreno/viabilidade.' },
+
+  /* ---------- EIXO 2 · Tecnologia, Sistemas e Processos (4) ---------- */
+  { id:'a13', eixo:'e2', oque:'Modernização dos processos da Vigilância Sanitária', porque:'Dar celeridade aos licenciamentos, fiscalizações e fluxos internos.', onde:'Vigilância Sanitária (VISA)', quando:'2026-11', quem:'Diretoria de Vigilância Sanitária', status:'concluido', quanto:'A definir na base', obs:'No documento: Em andamento, marcado como OK para fechamento.' },
+  { id:'a14', eixo:'e2', oque:'Conecta Saúde: App', porque:'Facilitar o acesso digital do cidadão aos serviços e agendamentos.', onde:'Toda a Rede SUS Contagem', quando:'2026-12', quem:'NISD / Regulação', status:'andamento', quanto:'A definir na base', obs:'Desenvolvimento de EES e barramento.' },
+  { id:'a15', eixo:'e2', oque:'Aquisição do Datacenter', porque:'Garantir segurança, armazenamento e estabilidade da rede de dados.', onde:'Sede SMS / TI', quando:'2027-12', quem:'NISD / Planejamento', status:'andamento', quanto:'Recursos PMAT', obs:'Processo de aquisição via PMAT.' },
+  { id:'a16', eixo:'e2', oque:'Integração Sistemas Saúde: Prontuário em Rede', porque:'Unificar o histórico clínico do paciente entre UBS, UPA e HMC.', onde:'Toda a Rede Assistencial', quando:'2027-12', quem:'NISD / Diretorias Assistenciais', status:'andamento', quanto:'A definir na base', obs:'Interoperabilidade dos sistemas.' },
+
+  /* ---------- EIXO 3 · Pessoas, Gestão e Capacitação (5) ---------- */
+  { id:'a17', eixo:'e3', oque:'Formatura curso "Mais Saúde com Agente"', porque:'Qualificar tecnicamente Agentes Comunitários (ACS) e de Endemias (ACE).', onde:'Atenção Primária e Vigilância', quando:'2026-12', quem:'Gestão do Trabalho / Educação Permanente', status:'pendencia', quanto:'A definir na base', obs:'Pendência: alinhar com Pedro SSA/PGM e Yolanda - 4ª Fiscal.' },
+  { id:'a18', eixo:'e3', oque:'Realização de curso para Gerentes da Saúde', porque:'Profissionalizar a gestão local das unidades de saúde.', onde:'Unidades de Saúde (UBS/UPAs)', quando:'2026-12', quem:'Educação Permanente / Gestão do Trabalho', status:'andamento', quanto:'A definir na base', obs:'' },
+  { id:'a19', eixo:'e3', oque:'Início Especialização em Saúde Coletiva (Dentistas)', porque:'Qualificar a atuação clínica e sanitária na saúde bucal.', onde:'Rede de Saúde Bucal', quando:'2026-12', quem:'Coordenação de Saúde Bucal / Educação Perm.', status:'planejamento', quanto:'A definir na base', obs:'Oferta de 30 vagas em parceria com a PUC.' },
+  { id:'a20', eixo:'e3', oque:'Comissão de discussão do IFA (ACS e ACE)', porque:'Regulamentar e pactuar o Incentivo Financeiro Adicional da categoria.', onde:'Gabinete SMS / Gestão de Pessoas', quando:'2026-12', quem:'Superintendência de Gestão / RH', status:'andamento', quanto:'Impacto em folha a calcular', obs:'Mesas de negociação/estudo.' },
+  { id:'a21', eixo:'e3', oque:'Nomeação do Concurso Público da Saúde', porque:'Recompor o quadro efetivo e reduzir vínculos precários.', onde:'Toda a Rede SMS', quando:'2028-12', quem:'Gestão de Pessoas / Planejamento', status:'andamento', quanto:'Impacto orçamentário LRF', obs:'Previsão de 308 vagas; marco intermediário em 06/2027. Nota no documento: jun/27.' },
+
+  /* ---------- EIXO 4 · Assistência à Saúde e Regulação (8) ---------- */
+  { id:'a22', eixo:'e4', oque:'Diminuição da fila da Oftalmologia em 80%', porque:'Zerar demanda reprimida crítica de consultas e cirurgias oculares.', onde:'Regulação / Rede Especializada', quando:'2026-12', quem:'Diretoria de Regulação e Controle', status:'concluido', quanto:'A definir na base', obs:'Mutirões/credenciamento. No documento: Em andamento, marcado como OK.' },
+  { id:'a23', eixo:'e4', oque:'Implantação das 8 Clínicas da Família Escola', porque:'Integrar ensino-serviço e ampliar a resolutividade na Atenção Primária.', onde:'8 UBS selecionadas', quando:'2026-12', quem:'Diretoria de Atenção Primária / Ensino', status:'andamento', quanto:'A definir na base', obs:'' },
+  { id:'a24', eixo:'e4', oque:'Ampliação de +2 UBS com próteses dentárias', porque:'Descentralizar a reabilitação oral na Atenção Primária.', onde:'2 UBS a definir', quando:'2026-12', quem:'Coordenação de Saúde Bucal', status:'planejamento', quanto:'A definir na base', obs:'Adequação de fluxo e insumos.' },
+  { id:'a25', eixo:'e4', oque:'Centro de Cuidado de Fibromialgia', porque:'Oferecer linha de cuidado multidisciplinar especializada.', onde:'Atenção Especializada', quando:'2027-12', quem:'Diretoria de Atenção Especializada', status:'andamento', quanto:'A definir na base', obs:'Estruturação de equipe e protocolo.' },
+  { id:'a26', eixo:'e4', oque:'Redução das filas de Saúde Auditiva', porque:'Agilizar diagnóstico e concessão de aparelhos auditivos.', onde:'Regulação / Reabilitação', quando:'2027-12', quem:'Diretoria de Regulação / Reabilitação', status:'andamento', quanto:'A definir na base', obs:'' },
+  { id:'a27', eixo:'e4', oque:'Implantação da Oncologia', porque:'Estruturar a linha de cuidado oncológico no município.', onde:'Ponto de apoio a definir', quando:'2027-12', quem:'Diretoria de Atenção Especializada / HMC', status:'planejamento', quanto:'A definir na base', obs:'Prioridade imediata: definir ponto de apoio/local.' },
+  { id:'a28', eixo:'e4', oque:'Equipe de Atenção Primária Prisional (PNASP)', porque:'Garantir assistência integral à população privada de liberdade.', onde:'Unidades Prisionais do município', quando:'2027-12', quem:'Diretoria de Atenção Primária', status:'planejamento', quanto:'Cofinanciamento Federal (PNASP)', obs:'Habilitação junto ao MS e pactuação.' },
+  { id:'a29', eixo:'e4', oque:'Dispensação do elenco complementar (Farmácias)', porque:'Facilitar o acesso a medicamentos especializados mais perto do usuário.', onde:'Farmácias Distritais', quando:'2027-12', quem:'Coordenação de Assistência Farmacêutica', status:'planejamento', quanto:'A definir na base', obs:'Logística e adequação de sistema.' },
+
+  /* ---------- DEMANDAS EXTRAS (3) ---------- */
+  { id:'a30', eixo:'extra', oque:'UBS Granja Vista Alegre / Chácaras São Geraldo', porque:'Local anotado com maior concentração de usuários.', onde:'Granja Vista Alegre / Chácaras São Geraldo', quando:'', quem:'', status:'planejamento', quanto:'', obs:'Avaliar ampliação ou reforço de equipe.' },
+  { id:'a31', eixo:'extra', oque:'Teleconsulta', porque:'Apoio à rede com teleatendimento.', onde:'', quando:'', quem:'', status:'planejamento', quanto:'', obs:'Estruturar oferta de teleatendimento para apoio à rede.' },
+  { id:'a32', eixo:'extra', oque:'Cirurgia Geral', porque:'Destravar o andamento financeiro.', onde:'', quando:'', quem:'', status:'planejamento', quanto:'R$ 5 milhões (estimado)', obs:'Destravar o andamento financeiro estimado em R$ 5 milhões.' }
+];
+
+/* =====================================================================
+   3) ESTADO + PERSISTÊNCIA (localStorage)
+   ===================================================================== */
+const KEY_DATA = 'planejamento2027.acoes.v1';
+const KEY_VIEW = 'planejamento2027.view';
+let acoes = loadData();
+let view = safeGet(KEY_VIEW) || 'kanban';
+let editingId = null;
+let dragId = null;
+
+function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* modo privado: ignora */ } }
+
+function loadData() {
+  try {
+    const raw = safeGet(KEY_DATA);
+    if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr) && arr.length) return arr; }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DADOS_INICIAIS));
+}
+function persist() { safeSet(KEY_DATA, JSON.stringify(acoes)); }
+
+/* =====================================================================
+   4) UTILITÁRIOS
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtQuando = (q) => q ? q.slice(5, 7) + '/' + q.slice(0, 4) : 'A definir';
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const splitQuem = (q) => String(q || '').split('/').map(s => s.trim()).filter(Boolean);
+const mesAtual = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const atrasada = (a) => a.quando && a.quando < mesAtual() && a.status !== 'concluido';
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), 2800);
+}
+
+/* =====================================================================
+   5) FILTROS
+   ===================================================================== */
+const filtros = { busca: '', eixo: '', quem: '', prazo: '' };
+
+function buildFilters() {
+  $('fEixo').innerHTML = '<option value="">Todos os eixos</option>' +
+    Object.entries(EIXOS).map(([k, e]) => `<option value="${k}">${esc(e.label)}</option>`).join('');
+
+  const quemSet = new Set();
+  acoes.forEach(a => splitQuem(a.quem).forEach(q => quemSet.add(q)));
+  const quemList = [...quemSet].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  $('fQuem').innerHTML = '<option value="">Todos os responsáveis</option>' +
+    quemList.map(q => `<option value="${esc(q)}">${esc(q)}</option>`).join('');
+
+  const anos = [...new Set(acoes.map(a => (a.quando || '').slice(0, 4)).filter(Boolean))].sort();
+  $('fPrazo').innerHTML = '<option value="">Todos os prazos</option>' +
+    '<option value="atrasadas">⏰ Atrasadas</option>' +
+    anos.map(y => `<option value="${y}">Prazo em ${y}</option>`).join('') +
+    '<option value="sem">Sem prazo definido</option>';
+
+  // Restaura seleção atual
+  $('fEixo').value = filtros.eixo; $('fQuem').value = filtros.quem; $('fPrazo').value = filtros.prazo;
+}
+
+function filtradas() {
+  const q = norm(filtros.busca);
+  return acoes.filter(a => {
+    if (filtros.eixo && a.eixo !== filtros.eixo) return false;
+    if (filtros.quem && !splitQuem(a.quem).includes(filtros.quem)) return false;
+    if (filtros.prazo === 'atrasadas' && !atrasada(a)) return false;
+    if (filtros.prazo === 'sem' && a.quando) return false;
+    if (/^\d{4}$/.test(filtros.prazo) && (a.quando || '').slice(0, 4) !== filtros.prazo) return false;
+    if (q) {
+      const hay = norm([a.oque, a.porque, a.onde, a.quem, a.quanto, a.obs, EIXOS[a.eixo]?.label].join(' '));
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function clearFilters() {
+  filtros.busca = filtros.eixo = filtros.quem = filtros.prazo = '';
+  $('fSearch').value = ''; $('fEixo').value = ''; $('fQuem').value = ''; $('fPrazo').value = '';
+  render();
+}
+
+/* =====================================================================
+   6) RENDERIZAÇÃO
+   ===================================================================== */
+function renderStats() {
+  const total = acoes.length;
+  const c = (s) => acoes.filter(a => a.status === s).length;
+  const items = [
+    { label: 'Total de ações', val: total, color: '#475569', bg: '#ffffff', icon: '📋' },
+    { label: 'Planejamento',   val: c('planejamento'), color: STATUS.planejamento.color, bg: STATUS.planejamento.soft, icon: STATUS.planejamento.icon },
+    { label: 'Em andamento',   val: c('andamento'),    color: STATUS.andamento.color,    bg: STATUS.andamento.soft,    icon: STATUS.andamento.icon },
+    { label: 'Com pendência',  val: c('pendencia'),    color: STATUS.pendencia.color,    bg: STATUS.pendencia.soft,    icon: STATUS.pendencia.icon },
+    { label: 'Concluídas',     val: c('concluido'),    color: STATUS.concluido.color,    bg: STATUS.concluido.soft,    icon: STATUS.concluido.icon }
+  ];
+  const pct = total ? Math.round(c('concluido') / total * 100) : 0;
+  $('stats').innerHTML = items.map((i, index) => {
+    const share = total ? Math.round(i.val / total * 100) : 0;
+    return `
+    <div class="stat-card rounded-2xl p-4 shadow-sm border border-slate-200" style="background:${i.bg};animation-delay:${index * 55}ms">
+      <div class="flex items-center gap-3">
+      <div class="stat-icon w-11 h-11 rounded-xl flex items-center justify-center text-xl text-white shadow" style="background:${i.color}">${i.icon}</div>
+      <div class="min-w-0">
+        <div class="text-2xl font-extrabold leading-none" style="color:${i.color}" data-count="${i.val}">0</div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">${i.label}${i.label === 'Concluídas' ? ` · ${pct}%` : ''}</div>
+      </div>
+      </div>
+      <div class="stat-progress mt-3"><span style="width:${share}%;background:${i.color}"></span></div>
+    </div>`;
+  }).join('');
+  animateCounters();
+}
+
+function animateCounters() {
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const target = Number(el.dataset.count);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) { el.textContent = target; return; }
+    const started = performance.now();
+    const duration = 520;
+    function tick(now) {
+      const progress = Math.min((now - started) / duration, 1);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - progress, 3)));
+      if (progress < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+function tagEixo(eixo) {
+  const e = EIXOS[eixo] || EIXOS.extra;
+  return `<span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full" style="background:${e.soft};color:${e.color === '#38bdf8' ? '#0369a1' : e.color};border:1px solid ${e.color}55">${esc(e.short)}</span>`;
+}
+
+function prazoChip(a) {
+  const late = atrasada(a);
+  const cls = late ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600';
+  return `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${cls}">${late ? '⏰ ' : '📅 '}${fmtQuando(a.quando)}</span>`;
+}
+
+/* ---------- KANBAN ---------- */
+function renderKanban(lista) {
+  $('viewKanban').innerHTML = `<div class="kanban-scroll flex gap-4 overflow-x-auto pb-3">` +
+    Object.entries(STATUS).map(([key, s]) => {
+      const cards = lista.filter(a => a.status === key);
+      return `
+      <div class="col-drop flex-1 min-w-[290px] rounded-2xl p-3 shadow-sm" data-status="${key}" style="background:${s.color}">
+        <div class="flex items-center justify-between text-white mb-3 px-1">
+          <h3 class="font-extrabold text-sm tracking-wide">${s.icon} ${s.label}</h3>
+          <span class="bg-white/25 rounded-full text-xs font-bold px-2.5 py-0.5">${cards.length}</span>
+        </div>
+        <div class="space-y-3 min-h-[80px]">
+          ${cards.map(cardHTML).join('') || '<p class="text-white/80 text-xs text-center py-6">Solte um cartão aqui</p>'}
+        </div>
+      </div>`;
+    }).join('') + `</div>`;
+
+  // Eventos de drag & drop
+  document.querySelectorAll('.card').forEach(el => {
+    el.addEventListener('dragstart', e => { dragId = el.dataset.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); document.querySelectorAll('.col-drop').forEach(c => c.classList.remove('over')); });
+    el.addEventListener('click', () => openModal(el.dataset.id));
+  });
+  document.querySelectorAll('.col-drop').forEach(col => {
+    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+    col.addEventListener('drop', e => {
+      e.preventDefault(); col.classList.remove('over');
+      const a = acoes.find(x => x.id === (dragId || e.dataTransfer.getData('text/plain')));
+      if (a && a.status !== col.dataset.status) {
+        a.status = col.dataset.status; persist(); render();
+        toast(`“${a.oque}” → ${STATUS[a.status].label}`);
+      }
+      dragId = null;
+    });
+  });
+}
+
+function cardHTML(a) {
+  const e = EIXOS[a.eixo] || EIXOS.extra;
+  const money = a.quanto && !/^a definir/i.test(a.quanto) ? `<div class="text-[11px] font-semibold text-emerald-700 mt-1.5">💰 ${esc(a.quanto)}</div>` : '';
+  const delay = (Number(String(a.id).replace(/\D/g, '')) || 0) % 8 * 35;
+  return `
+  <article class="card bg-white rounded-xl p-3 shadow" draggable="true" data-id="${esc(a.id)}" style="border-left:5px solid ${e.color};animation-delay:${delay}ms">
+    <div class="mb-1.5">${tagEixo(a.eixo)}</div>
+    <h4 class="font-bold text-sm leading-snug">${esc(a.oque)}</h4>
+    ${a.onde ? `<p class="text-xs text-slate-500 mt-1">📍 ${esc(a.onde)}</p>` : ''}
+    ${a.quem ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-1" title="${esc(a.quem)}">👤 ${esc(a.quem)}</p>` : ''}
+    ${a.obs ? `<p class="text-xs text-slate-600 mt-1.5 bg-slate-50 rounded-md px-2 py-1">${esc(a.obs)}</p>` : ''}
+    ${money}
+    <div class="flex items-center justify-between mt-2">${prazoChip(a)}</div>
+  </article>`;
+}
+
+/* ---------- LISTA 5W2H ---------- */
+function renderLista(lista) {
+  const ordem = { e1: 1, e2: 2, e3: 3, e4: 4, extra: 5 };
+  const sorted = [...lista].sort((a, b) => (ordem[a.eixo] - ordem[b.eixo]) || (a.quando || '9999').localeCompare(b.quando || '9999'));
+  $('viewLista').innerHTML = `
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+    <table class="w-full text-sm min-w-[1100px]">
+      <thead>
+        <tr class="text-left text-xs uppercase tracking-wide text-slate-500 bg-slate-50">
+          <th class="p-3">Eixo</th><th class="p-3">O quê</th><th class="p-3">Por quê</th><th class="p-3">Onde</th>
+          <th class="p-3">Quando</th><th class="p-3">Quem</th><th class="p-3">Como / Status</th><th class="p-3">Quanto / Fonte</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        ${sorted.map(a => {
+          const e = EIXOS[a.eixo] || EIXOS.extra, s = STATUS[a.status] || STATUS.planejamento;
+          return `
+          <tr class="row-click align-top" data-id="${esc(a.id)}">
+            <td class="p-3" style="border-left:5px solid ${e.color}">${tagEixo(a.eixo)}</td>
+            <td class="p-3 font-bold">${esc(a.oque)}</td>
+            <td class="p-3 text-slate-600 max-w-[260px]">${esc(a.porque)}</td>
+            <td class="p-3 text-slate-600">${esc(a.onde)}</td>
+            <td class="p-3 whitespace-nowrap">${prazoChip(a)}</td>
+            <td class="p-3 text-slate-600">${esc(a.quem) || '—'}</td>
+            <td class="p-3 max-w-[260px]">
+              <select data-status-id="${esc(a.id)}" class="rounded-lg text-xs font-bold px-2 py-1 border-0 cursor-pointer text-white" style="background:${s.color}">
+                ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === a.status ? 'selected' : ''} style="color:#111">${v.label}</option>`).join('')}
+              </select>
+              ${a.obs ? `<div class="text-xs text-slate-500 mt-1">${esc(a.obs)}</div>` : ''}
+            </td>
+            <td class="p-3 text-slate-600">${esc(a.quanto) || '—'}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="8" class="p-8 text-center text-slate-400">Nenhuma ação encontrada com os filtros atuais.</td></tr>'}
+      </tbody>
+    </table>
+  </div>`;
+
+  document.querySelectorAll('#viewLista tr[data-id]').forEach(tr => tr.addEventListener('click', () => openModal(tr.dataset.id)));
+  document.querySelectorAll('#viewLista select[data-status-id]').forEach(sel => {
+    sel.addEventListener('click', e => e.stopPropagation());
+    sel.addEventListener('change', () => {
+      const a = acoes.find(x => x.id === sel.dataset.statusId);
+      if (a) { a.status = sel.value; persist(); render(); toast(`Status atualizado: ${STATUS[a.status].label}`); }
+    });
+  });
+}
+
+/* ---------- Render geral ---------- */
+function render() {
+  const lista = filtradas();
+  renderStats();
+  $('countInfo').textContent = `${lista.length} de ${acoes.length} ações`;
+  $('viewKanban').classList.toggle('hidden', view !== 'kanban');
+  $('viewLista').classList.toggle('hidden', view !== 'lista');
+  const on = 'bg-white shadow text-violet-700', off = 'text-slate-500 hover:text-slate-800';
+  $('btnKanban').className = `px-4 py-1.5 rounded-lg text-sm font-semibold transition ${view === 'kanban' ? on : off}`;
+  $('btnLista').className = `px-4 py-1.5 rounded-lg text-sm font-semibold transition ${view === 'lista' ? on : off}`;
+  if (view === 'kanban') renderKanban(lista); else renderLista(lista);
+}
+
+function setView(v) { view = v; safeSet(KEY_VIEW, v); render(); }
+
+/* =====================================================================
+   7) MODAL: DETALHES / EDIÇÃO / NOVA AÇÃO
+   ===================================================================== */
+function openModal(id) {
+  editingId = id || null;
+  const a = id ? acoes.find(x => x.id === id) : { eixo: 'e1', status: 'planejamento', oque: '', porque: '', onde: '', quando: '', quem: '', quanto: '', obs: '' };
+  if (!a) return;
+
+  $('mStatus').innerHTML = Object.entries(STATUS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('');
+  $('mEixo').innerHTML = Object.entries(EIXOS).map(([k, e]) => `<option value="${k}">${esc(e.label)}</option>`).join('');
+
+  $('mOque').value = a.oque; $('mPorque').value = a.porque; $('mOnde').value = a.onde;
+  $('mQuando').value = a.quando; $('mQuem').value = a.quem; $('mStatus').value = a.status;
+  $('mEixo').value = a.eixo; $('mObs').value = a.obs; $('mQuanto').value = a.quanto;
+
+  $('modalTitle').textContent = id ? 'Detalhes da ação' : 'Nova ação';
+  $('modalBar').style.background = (EIXOS[a.eixo] || EIXOS.extra).color;
+  $('btnDelete').style.display = id ? '' : 'none';
+  $('modal').classList.remove('hidden'); $('modal').classList.add('flex');
+  setTimeout(() => $('mOque').focus(), 50);
+}
+
+function closeModal() { $('modal').classList.add('hidden'); $('modal').classList.remove('flex'); editingId = null; }
+
+function saveAction() {
+  const oque = $('mOque').value.trim();
+  if (!oque) { toast('Informe o “O quê” da ação.'); $('mOque').focus(); return; }
+  const dados = {
+    oque, porque: $('mPorque').value.trim(), onde: $('mOnde').value.trim(), quando: $('mQuando').value,
+    quem: $('mQuem').value.trim(), status: $('mStatus').value, eixo: $('mEixo').value,
+    obs: $('mObs').value.trim(), quanto: $('mQuanto').value.trim()
+  };
+  if (editingId) Object.assign(acoes.find(x => x.id === editingId), dados);
+  else acoes.push({ id: 'a' + Date.now().toString(36), ...dados });
+  persist(); closeModal(); buildFilters(); render(); toast('Ação salva ✔');
+}
+
+function deleteAction() {
+  const a = acoes.find(x => x.id === editingId);
+  if (a && confirm(`Excluir a ação “${a.oque}”?`)) {
+    acoes = acoes.filter(x => x.id !== editingId);
+    persist(); closeModal(); buildFilters(); render(); toast('Ação excluída');
+  }
+}
+
+/* =====================================================================
+   8) EXPORTAR / IMPORTAR (JSON e CSV)
+   ===================================================================== */
+const CAMPOS = ['id', 'eixo', 'oque', 'porque', 'onde', 'quando', 'quem', 'status', 'quanto', 'obs'];
+
+function download(nome, conteudo, tipo) {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click();
+  a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const stamp = () => new Date().toISOString().slice(0, 10);
+
+function exportJSON() { download(`planejamento-2027-${stamp()}.json`, JSON.stringify(acoes, null, 2), 'application/json'); toast('JSON exportado'); }
+
+function exportCSV() {
+  // Separador ";" e BOM UTF-8 para abrir corretamente no Excel em português
+  const cel = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const linhas = [CAMPOS.join(';'), ...acoes.map(a => CAMPOS.map(c => cel(a[c])).join(';'))];
+  download(`planejamento-2027-${stamp()}.csv`, '\uFEFF' + linhas.join('\r\n'), 'text/csv;charset=utf-8');
+  toast('CSV exportado');
+}
+
+// Parser de CSV simples (aceita ; , e aspas)
+function parseCSV(texto) {
+  texto = texto.replace(/^\uFEFF/, '');
+  const primeira = texto.split(/\r?\n/)[0] || '';
+  const sep = (primeira.match(/;/g) || []).length >= (primeira.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < texto.length; i++) {
+    const ch = texto[i];
+    if (q) {
+      if (ch === '"' && texto[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') q = false;
+      else cur += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === sep) { row.push(cur); cur = ''; }
+    else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (ch !== '\r') cur += ch;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  const head = rows.shift().map(h => h.trim().toLowerCase());
+  return rows.filter(r => r.some(c => c.trim())).map(r => { const o = {}; head.forEach((h, i) => o[h] = (r[i] ?? '').trim()); return o; });
+}
+
+function sanitizar(lista) {
+  return lista.filter(o => o && o.oque).map((o, i) => ({
+    id: o.id || 'i' + Date.now().toString(36) + i,
+    eixo: EIXOS[o.eixo] ? o.eixo : 'extra',
+    oque: String(o.oque), porque: String(o.porque || ''), onde: String(o.onde || ''),
+    quando: /^\d{4}-\d{2}$/.test(o.quando) ? o.quando : '',
+    quem: String(o.quem || ''), status: STATUS[o.status] ? o.status : 'planejamento',
+    quanto: String(o.quanto || ''), obs: String(o.obs || '')
+  }));
+}
+
+$('fileImport').addEventListener('change', (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const bruto = f.name.toLowerCase().endsWith('.csv') ? parseCSV(reader.result) : JSON.parse(reader.result);
+      const lista = sanitizar(Array.isArray(bruto) ? bruto : []);
+      if (!lista.length) throw new Error('vazio');
+      if (!confirm(`Importar ${lista.length} ações? Isso substitui as ações atuais do painel.`)) return;
+      acoes = lista; persist(); buildFilters(); render(); toast(`${lista.length} ações importadas ✔`);
+    } catch (e) { alert('Não foi possível ler o arquivo. Use um JSON/CSV exportado por este painel.'); }
+    ev.target.value = '';
+  };
+  reader.readAsText(f, 'utf-8');
+});
+
+function resetData() {
+  if (confirm('Restaurar as 32 ações originais? As alterações atuais serão perdidas (exporte antes, se quiser guardar).')) {
+    acoes = JSON.parse(JSON.stringify(DADOS_INICIAIS)); persist(); clearFilters(); buildFilters(); render(); toast('Dados originais restaurados');
+  }
+}
+
+/* =====================================================================
+   9) INICIALIZAÇÃO
+   ===================================================================== */
+const LOGIN_HASH = '2eb2196aa1a8c9212301816cafcc9bc69cb29de7704430bdd823ca19a08fd47c';
+const LOGIN_KEY = 'planejamento2027.autorizado';
+
+async function senhaHash(senha) {
+  const bytes = new TextEncoder().encode(senha);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function liberarPainel() {
+  $('loginOverlay').classList.add('hidden');
+  document.body.style.overflow = '';
+  try { sessionStorage.setItem(LOGIN_KEY, '1'); } catch (e) {}
+}
+
+document.body.style.overflow = 'hidden';
+try {
+  if (sessionStorage.getItem(LOGIN_KEY) === '1') liberarPainel();
+} catch (e) {}
+
+$('loginForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const senha = $('loginSenha').value;
+  $('loginErro').textContent = '';
+  try {
+    if (await senhaHash(senha) === LOGIN_HASH) {
+      liberarPainel();
+      $('loginSenha').value = '';
+    } else {
+      $('loginErro').textContent = 'Senha incorreta.';
+      $('loginSenha').select();
+    }
+  } catch (e) {
+    $('loginErro').textContent = 'Não foi possível validar o acesso neste navegador.';
+  }
+});
+
+$('fSearch').addEventListener('input', e => { filtros.busca = e.target.value; render(); });
+$('fEixo').addEventListener('change', e => { filtros.eixo = e.target.value; render(); });
+$('fQuem').addEventListener('change', e => { filtros.quem = e.target.value; render(); });
+$('fPrazo').addEventListener('change', e => { filtros.prazo = e.target.value; render(); });
+$('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+buildFilters();
+render();
+</script>
+</body>
+</html>

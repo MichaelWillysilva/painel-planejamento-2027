@@ -431,6 +431,13 @@ function tagEixo(eixo) {
   return `<span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full" style="background:${e.soft};color:${e.color === '#38bdf8' ? '#0369a1' : e.color};border:1px solid ${e.color}55">${esc(e.short)}</span>`;
 }
 
+function tagResponsavel(nome) {
+  let hash = 0;
+  for (const char of nome) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const hue = hash % 360;
+  return `<span class="inline-flex max-w-full rounded-md border px-1.5 py-0.5 text-[10px] font-semibold" style="background:hsl(${hue} 78% 94%);color:hsl(${hue} 58% 30%);border-color:hsl(${hue} 55% 78%)">${esc(nome)}</span>`;
+}
+
 function prazoChip(a) {
   const late = atrasada(a);
   const cls = late ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600';
@@ -477,14 +484,16 @@ function renderKanban(lista) {
 
 function cardHTML(a) {
   const e = EIXOS[a.eixo] || EIXOS.extra;
+  const s = STATUS[a.status] || STATUS.planejamento;
   const money = a.quanto && !/^a definir/i.test(a.quanto) ? `<div class="text-[11px] font-semibold text-emerald-700 mt-1.5">💰 ${esc(a.quanto)}</div>` : '';
   const delay = (Number(String(a.id).replace(/\D/g, '')) || 0) % 8 * 35;
+  const responsaveis = splitQuem(a.quem).map(tagResponsavel).join('');
   return `
-  <article class="card rounded-xl p-3" draggable="true" data-id="${esc(a.id)}" style="--card-color:${e.color};--card-tint:${e.soft};--card-border:${e.color}55;--card-glow:${e.color}33;animation-delay:${delay}ms">
+  <article class="card rounded-xl p-3" draggable="true" data-id="${esc(a.id)}" style="--card-color:${s.color};--card-tint:${s.soft};--card-border:${s.color}55;--card-glow:${s.color}33;animation-delay:${delay}ms">
     <div class="mb-1.5">${tagEixo(a.eixo)}</div>
     <h4 class="font-bold text-sm leading-snug">${esc(a.oque)}</h4>
     ${a.onde ? `<p class="text-xs text-slate-500 mt-1">📍 ${esc(a.onde)}</p>` : ''}
-    ${a.quem ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-1" title="${esc(a.quem)}">👤 ${esc(a.quem)}</p>` : ''}
+    ${a.quem ? `<div class="mt-1 flex flex-wrap items-center gap-1" title="${esc(a.quem)}"><span class="text-[11px] text-slate-400">👤</span>${responsaveis}</div>` : ''}
     ${a.obs ? `<p class="text-xs text-slate-600 mt-1.5 bg-slate-50 rounded-md px-2 py-1">${esc(a.obs)}</p>` : ''}
     ${money}
     <div class="flex items-center justify-between mt-2">${prazoChip(a)}</div>

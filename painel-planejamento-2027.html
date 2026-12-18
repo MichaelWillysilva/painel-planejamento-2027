@@ -41,6 +41,8 @@
   /* Indicadores */
   .stat-card { transition: transform .18s ease, box-shadow .18s ease; animation: statEnter .42s both cubic-bezier(.2,.75,.25,1); }
   .stat-card:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(30,41,59,.12); }
+  .stat-card:focus-visible { outline: 3px solid #7c3aed; outline-offset: 3px; }
+  .stat-card[aria-pressed="true"] { box-shadow: 0 0 0 2px #7c3aed, 0 12px 24px rgba(30,41,59,.12); }
   .stat-card .stat-icon { transition: transform .25s cubic-bezier(.2,.75,.25,1); }
   .stat-card:hover .stat-icon { transform: rotate(-5deg) scale(1.08); }
   .stat-progress { height: 4px; border-radius: 999px; overflow: hidden; background: rgba(148,163,184,.25); }
@@ -126,6 +128,7 @@
       <input id="fSearch" type="search" placeholder="Buscar por texto (ação, local, responsável…)"
              class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-violet-400 text-sm">
     </div>
+    <select id="fStatus" aria-label="Filtrar por status" class="py-2 px-3 rounded-xl border border-slate-200 text-sm bg-white"></select>
     <select id="fEixo" class="py-2 px-3 rounded-xl border border-slate-200 text-sm bg-white"></select>
     <select id="fQuem" class="py-2 px-3 rounded-xl border border-slate-200 text-sm bg-white max-w-[260px]"></select>
     <select id="fPrazo" class="py-2 px-3 rounded-xl border border-slate-200 text-sm bg-white"></select>
@@ -301,9 +304,12 @@ function toast(msg) {
 /* =====================================================================
    5) FILTROS
    ===================================================================== */
-const filtros = { busca: '', eixo: '', quem: '', prazo: '' };
+const filtros = { busca: '', status: '', eixo: '', quem: '', prazo: '' };
 
 function buildFilters() {
+  $('fStatus').innerHTML = '<option value="">Todos os status</option>' +
+    Object.entries(STATUS).map(([k, s]) => `<option value="${k}">${esc(s.label)}</option>`).join('');
+
   $('fEixo').innerHTML = '<option value="">Todos os eixos</option>' +
     Object.entries(EIXOS).map(([k, e]) => `<option value="${k}">${esc(e.label)}</option>`).join('');
 
@@ -320,12 +326,14 @@ function buildFilters() {
     '<option value="sem">Sem prazo definido</option>';
 
   // Restaura seleção atual
-  $('fEixo').value = filtros.eixo; $('fQuem').value = filtros.quem; $('fPrazo').value = filtros.prazo;
+  $('fStatus').value = filtros.status; $('fEixo').value = filtros.eixo;
+  $('fQuem').value = filtros.quem; $('fPrazo').value = filtros.prazo;
 }
 
 function filtradas() {
   const q = norm(filtros.busca);
   return acoes.filter(a => {
+    if (filtros.status && a.status !== filtros.status) return false;
     if (filtros.eixo && a.eixo !== filtros.eixo) return false;
     if (filtros.quem && !splitQuem(a.quem).includes(filtros.quem)) return false;
     if (filtros.prazo === 'atrasadas' && !atrasada(a)) return false;
@@ -340,8 +348,8 @@ function filtradas() {
 }
 
 function clearFilters() {
-  filtros.busca = filtros.eixo = filtros.quem = filtros.prazo = '';
-  $('fSearch').value = ''; $('fEixo').value = ''; $('fQuem').value = ''; $('fPrazo').value = '';
+  filtros.busca = filtros.status = filtros.eixo = filtros.quem = filtros.prazo = '';
+  $('fSearch').value = ''; $('fStatus').value = ''; $('fEixo').value = ''; $('fQuem').value = ''; $('fPrazo').value = '';
   render();
 }
 
@@ -352,17 +360,18 @@ function renderStats() {
   const total = acoes.length;
   const c = (s) => acoes.filter(a => a.status === s).length;
   const items = [
-    { label: 'Total de ações', val: total, color: '#475569', bg: '#ffffff', icon: '📋' },
-    { label: 'Planejamento',   val: c('planejamento'), color: STATUS.planejamento.color, bg: STATUS.planejamento.soft, icon: STATUS.planejamento.icon },
-    { label: 'Em andamento',   val: c('andamento'),    color: STATUS.andamento.color,    bg: STATUS.andamento.soft,    icon: STATUS.andamento.icon },
-    { label: 'Com pendência',  val: c('pendencia'),    color: STATUS.pendencia.color,    bg: STATUS.pendencia.soft,    icon: STATUS.pendencia.icon },
-    { label: 'Concluídas',     val: c('concluido'),    color: STATUS.concluido.color,    bg: STATUS.concluido.soft,    icon: STATUS.concluido.icon }
+    { label: 'Total de ações', status: '', val: total, color: '#475569', bg: '#ffffff', icon: '📋' },
+    { label: 'Planejamento',   status: 'planejamento', val: c('planejamento'), color: STATUS.planejamento.color, bg: STATUS.planejamento.soft, icon: STATUS.planejamento.icon },
+    { label: 'Em andamento',   status: 'andamento', val: c('andamento'), color: STATUS.andamento.color, bg: STATUS.andamento.soft, icon: STATUS.andamento.icon },
+    { label: 'Com pendência',  status: 'pendencia', val: c('pendencia'), color: STATUS.pendencia.color, bg: STATUS.pendencia.soft, icon: STATUS.pendencia.icon },
+    { label: 'Concluídas',     status: 'concluido', val: c('concluido'), color: STATUS.concluido.color, bg: STATUS.concluido.soft, icon: STATUS.concluido.icon }
   ];
   const pct = total ? Math.round(c('concluido') / total * 100) : 0;
   $('stats').innerHTML = items.map((i, index) => {
     const share = total ? Math.round(i.val / total * 100) : 0;
+    const active = i.status ? filtros.status === i.status : !Object.values(filtros).some(Boolean);
     return `
-    <div class="stat-card rounded-2xl p-4 shadow-sm border border-slate-200" style="background:${i.bg};animation-delay:${index * 55}ms">
+    <button type="button" class="stat-card w-full text-left rounded-2xl p-4 shadow-sm border border-slate-200" data-status-filter="${i.status}" aria-pressed="${active}" aria-label="Filtrar: ${esc(i.label)}" style="background:${i.bg};animation-delay:${index * 55}ms">
       <div class="flex items-center gap-3">
       <div class="stat-icon w-11 h-11 rounded-xl flex items-center justify-center text-xl text-white shadow" style="background:${i.color}">${i.icon}</div>
       <div class="min-w-0">
@@ -371,9 +380,20 @@ function renderStats() {
       </div>
       </div>
       <div class="stat-progress mt-3"><span style="width:${share}%;background:${i.color}"></span></div>
-    </div>`;
+    </button>`;
   }).join('');
   animateCounters();
+  document.querySelectorAll('#stats [data-status-filter]').forEach(card => {
+    card.addEventListener('click', () => {
+      if (!card.dataset.statusFilter) {
+        clearFilters();
+        return;
+      }
+      filtros.status = card.dataset.statusFilter;
+      $('fStatus').value = filtros.status;
+      render();
+    });
+  });
 }
 
 function animateCounters() {
@@ -682,6 +702,7 @@ $('loginForm').addEventListener('submit', async (event) => {
 });
 
 $('fSearch').addEventListener('input', e => { filtros.busca = e.target.value; render(); });
+$('fStatus').addEventListener('change', e => { filtros.status = e.target.value; render(); });
 $('fEixo').addEventListener('change', e => { filtros.eixo = e.target.value; render(); });
 $('fQuem').addEventListener('change', e => { filtros.quem = e.target.value; render(); });
 $('fPrazo').addEventListener('change', e => { filtros.prazo = e.target.value; render(); });

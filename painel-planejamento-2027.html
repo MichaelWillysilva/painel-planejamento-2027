@@ -26,10 +26,24 @@
   /* Scroll horizontal do Kanban */
   .kanban-scroll { scrollbar-width: thin; }
   /* Cartões */
-  .card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; cursor: grab; animation: cardEnter .38s both cubic-bezier(.2,.75,.25,1); }
-  .card:hover { transform: translateY(-4px) scale(1.015); box-shadow: 0 14px 28px rgba(30,41,59,.18); }
+  .card {
+    position: relative; overflow: hidden;
+    border: 1px solid var(--card-border); border-left: 5px solid var(--card-color);
+    background: linear-gradient(135deg, var(--card-tint), #fff 125%);
+    box-shadow: 0 8px 18px rgba(30,41,59,.16), inset 0 1px 0 rgba(255,255,255,.8);
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    cursor: grab; animation: cardEnter .38s both cubic-bezier(.2,.75,.25,1);
+  }
+  .card:nth-child(odd) { transform: rotate(-.35deg); }
+  .card:nth-child(even) { transform: rotate(.35deg); }
+  .card::after {
+    content: ""; position: absolute; right: 0; bottom: 0; width: 18px; height: 18px;
+    background: linear-gradient(135deg, rgba(15,23,42,.12), rgba(255,255,255,.9));
+    clip-path: polygon(0 100%, 100% 0, 100% 100%); pointer-events: none;
+  }
+  .card:hover { transform: translateY(-6px) rotate(0) scale(1.02); box-shadow: 0 18px 30px rgba(30,41,59,.22), 0 0 20px var(--card-glow); }
   .card.dragging { opacity: .4; transform: rotate(2deg); }
-  @keyframes cardEnter { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes cardEnter { from { opacity: 0; translate: 0 10px; scale: .98; } to { opacity: 1; translate: 0 0; scale: 1; } }
   /* Coluna destacada ao arrastar por cima */
   .col-drop { transition: transform .18s ease, filter .18s ease, box-shadow .18s ease; }
   .col-drop:hover { filter: brightness(1.025); box-shadow: 0 12px 28px rgba(30,41,59,.12); }
@@ -466,7 +480,7 @@ function cardHTML(a) {
   const money = a.quanto && !/^a definir/i.test(a.quanto) ? `<div class="text-[11px] font-semibold text-emerald-700 mt-1.5">💰 ${esc(a.quanto)}</div>` : '';
   const delay = (Number(String(a.id).replace(/\D/g, '')) || 0) % 8 * 35;
   return `
-  <article class="card bg-white rounded-xl p-3 shadow" draggable="true" data-id="${esc(a.id)}" style="border-left:5px solid ${e.color};animation-delay:${delay}ms">
+  <article class="card rounded-xl p-3" draggable="true" data-id="${esc(a.id)}" style="--card-color:${e.color};--card-tint:${e.soft};--card-border:${e.color}55;--card-glow:${e.color}33;animation-delay:${delay}ms">
     <div class="mb-1.5">${tagEixo(a.eixo)}</div>
     <h4 class="font-bold text-sm leading-snug">${esc(a.oque)}</h4>
     ${a.onde ? `<p class="text-xs text-slate-500 mt-1">📍 ${esc(a.onde)}</p>` : ''}

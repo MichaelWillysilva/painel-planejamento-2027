@@ -114,6 +114,7 @@
     <div class="inline-flex rounded-xl bg-slate-100 p-1 no-print" role="tablist">
       <button id="btnKanban" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition" onclick="setView('kanban')">▦ Kanban</button>
       <button id="btnLista" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition" onclick="setView('lista')">☰ Lista 5W2H</button>
+      <button id="btnScrum" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition" onclick="setView('scrum')">▤ Scrum</button>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 no-print">
@@ -153,6 +154,7 @@
   <!-- ============================ VISÕES ============================ -->
   <section id="viewKanban"></section>
   <section id="viewLista" class="hidden"></section>
+  <section id="viewScrum" class="hidden"></section>
 </main>
 
 <!-- ============================ MODAL ============================ -->
@@ -200,6 +202,37 @@
           <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200">Cancelar</button>
           <button onclick="saveAction()" class="px-5 py-2 rounded-xl text-sm font-bold text-white hover:brightness-110"
                   style="background:linear-gradient(135deg,#7c3aed,#2563eb)">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ MODAL DE HISTÓRIA ============================ -->
+<div id="storyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50">
+  <div class="pop bg-white rounded-2xl shadow-2xl w-full max-w-xl">
+    <div class="p-5">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <h2 id="storyModalTitle" class="text-lg font-extrabold">Nova história de usuário</h2>
+        <button onclick="closeStoryModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Fechar">×</button>
+      </div>
+      <label class="block text-sm font-bold text-slate-600">
+        História / ação
+        <input id="storyTitle" maxlength="180" required class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none">
+      </label>
+      <label class="block text-sm font-bold text-slate-600 mt-4">
+        Detalhes / objetivo
+        <textarea id="storyDetails" rows="3" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none"></textarea>
+      </label>
+      <label class="block text-sm font-bold text-slate-600 mt-4">
+        Área responsável (opcional)
+        <input id="storyQuem" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 focus:ring-2 focus:ring-violet-400 focus:outline-none" placeholder="Separe as áreas com /">
+      </label>
+      <div class="mt-6 flex items-center justify-between gap-2">
+        <button id="btnDeleteStory" onclick="deleteStory()" class="hidden px-4 py-2 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50">🗑 Excluir</button>
+        <div class="flex gap-2 ml-auto">
+          <button onclick="closeStoryModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200">Cancelar</button>
+          <button onclick="saveStory()" class="px-5 py-2 rounded-xl text-sm font-bold text-white hover:brightness-110" style="background:linear-gradient(135deg,#0f766e,#2563eb)">Salvar história</button>
         </div>
       </div>
     </div>
@@ -281,10 +314,13 @@ const DADOS_INICIAIS = [
    3) ESTADO + PERSISTÊNCIA (localStorage)
    ===================================================================== */
 const KEY_DATA = 'planejamento2027.acoes.v1';
+const KEY_STORIES = 'planejamento2027.scrumHistorias.v1';
 const KEY_VIEW = 'planejamento2027.view';
 let acoes = loadData();
+let historias = loadStories();
 let view = safeGet(KEY_VIEW) || 'kanban';
 let editingId = null;
+let editingStoryId = null;
 let dragId = null;
 
 function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -298,6 +334,22 @@ function loadData() {
   return JSON.parse(JSON.stringify(DADOS_INICIAIS));
 }
 function persist() { safeSet(KEY_DATA, JSON.stringify(acoes)); }
+function loadStories() {
+  const raw = safeGet(KEY_STORIES);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter(item => item && typeof item.id === 'string' && typeof item.title === 'string')
+        .map(item => ({ id: item.id, title: item.title, details: String(item.details || ''), quem: String(item.quem || '') }));
+    }
+    throw new Error('Formato inválido para histórias de usuário.');
+  } catch (error) {
+    console.error('Não foi possível carregar as histórias de usuário salvas.', error);
+    return [];
+  }
+}
+function persistStories() { safeSet(KEY_STORIES, JSON.stringify(historias)); }
 
 /* =====================================================================
    4) UTILITÁRIOS
@@ -462,12 +514,12 @@ function renderKanban(lista) {
     }).join('') + `</div>`;
 
   // Eventos de drag & drop
-  document.querySelectorAll('.card').forEach(el => {
+  document.querySelectorAll('#viewKanban .card').forEach(el => {
     el.addEventListener('dragstart', e => { dragId = el.dataset.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
     el.addEventListener('dragend', () => { el.classList.remove('dragging'); document.querySelectorAll('.col-drop').forEach(c => c.classList.remove('over')); });
     el.addEventListener('click', () => openModal(el.dataset.id));
   });
-  document.querySelectorAll('.col-drop').forEach(col => {
+  document.querySelectorAll('#viewKanban .col-drop').forEach(col => {
     col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
     col.addEventListener('dragleave', e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
     col.addEventListener('drop', e => {
@@ -498,6 +550,96 @@ function cardHTML(a) {
     ${money}
     <div class="flex items-center justify-between mt-2">${prazoChip(a)}</div>
   </article>`;
+}
+
+function storyCardHTML(story) {
+  const responsaveis = splitQuem(story.quem).map(tagResponsavel).join('');
+  return `
+  <article class="card rounded-xl p-3" style="--card-color:#0f766e;--card-tint:#ecfeff;--card-border:#0f766e55;--card-glow:#0f766e33">
+    <div class="mb-1 text-[10px] font-bold uppercase tracking-wide text-teal-700">📖 História de usuário</div>
+    <h4 class="font-bold text-sm leading-snug">${esc(story.title)}</h4>
+    ${story.details ? `<p class="text-xs text-slate-600 mt-1.5">${esc(story.details)}</p>` : ''}
+    ${responsaveis ? `<div class="mt-2 flex flex-wrap items-center gap-1"><span class="text-[11px] text-slate-400">👤</span>${responsaveis}</div>` : ''}
+    <div class="mt-3 flex flex-wrap justify-end gap-1.5">
+      <button type="button" data-story-edit="${esc(story.id)}" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-white/70">Editar</button>
+      <button type="button" data-story-delete="${esc(story.id)}" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50">Excluir</button>
+      <button type="button" data-story-promote="${esc(story.id)}" class="rounded-lg bg-teal-700 px-2 py-1 text-[11px] font-bold text-white hover:bg-teal-800">Mover para A fazer →</button>
+    </div>
+  </article>`;
+}
+
+const SCRUM_COLUMNS = [
+  { key: 'planejamento', label: 'A fazer' },
+  { key: 'andamento', label: 'Em andamento' },
+  { key: 'pendencia', label: 'Em testes' },
+  { key: 'concluido', label: 'Pronto!' }
+];
+
+function renderScrum(lista) {
+  const storyColor = '#0f766e';
+  $('viewScrum').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <div>
+        <h2 class="text-lg font-extrabold text-slate-800">Quadro Scrum</h2>
+        <p class="text-xs text-slate-500">Backlog de histórias separado das ações 5W2H.</p>
+      </div>
+      <button id="btnNewStory" class="px-4 py-2 rounded-xl text-sm font-bold text-white shadow hover:brightness-110" style="background:${storyColor}">+ Nova história</button>
+    </div>
+    <div class="kanban-scroll flex gap-4 overflow-x-auto pb-3">
+      <div class="col-drop flex-1 min-w-[250px] rounded-2xl p-3 shadow-sm">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <h3 class="font-extrabold text-sm tracking-wide" style="color:${storyColor}">📖 Histórias de usuário</h3>
+          <span class="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-700">${historias.length}</span>
+        </div>
+        <div class="space-y-3 min-h-[80px]">
+          ${historias.map(storyCardHTML).join('') || '<p class="text-slate-400 text-xs text-center py-6">Adicione histórias ao backlog.</p>'}
+        </div>
+      </div>
+      ${SCRUM_COLUMNS.map(col => {
+        const status = STATUS[col.key];
+        const cards = lista.filter(a => a.status === col.key);
+        return `
+        <div class="col-drop flex-1 min-w-[250px] rounded-2xl p-3 shadow-sm" data-status="${col.key}" style="--column-color:${status.color}">
+          <div class="flex items-center justify-between mb-3 px-1">
+            <h3 class="font-extrabold text-sm tracking-wide" style="color:${status.color}">${status.icon} ${col.label}</h3>
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-bold" style="background:${status.soft};color:${status.color}">${cards.length}</span>
+          </div>
+          <div class="space-y-3 min-h-[80px]">
+            ${cards.map(cardHTML).join('') || '<p class="text-slate-400 text-xs text-center py-6">Arraste ações para cá.</p>'}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  $('btnNewStory').addEventListener('click', () => openStoryModal());
+  document.querySelectorAll('#viewScrum [data-story-edit]').forEach(button => {
+    button.addEventListener('click', () => openStoryModal(button.dataset.storyEdit));
+  });
+  document.querySelectorAll('#viewScrum [data-story-delete]').forEach(button => {
+    button.addEventListener('click', () => deleteStory(button.dataset.storyDelete));
+  });
+  document.querySelectorAll('#viewScrum [data-story-promote]').forEach(button => {
+    button.addEventListener('click', () => promoteStory(button.dataset.storyPromote));
+  });
+
+  document.querySelectorAll('#viewScrum article.card[data-id]').forEach(el => {
+    el.addEventListener('dragstart', e => { dragId = el.dataset.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); document.querySelectorAll('#viewScrum .col-drop').forEach(c => c.classList.remove('over')); });
+    el.addEventListener('click', () => openModal(el.dataset.id));
+  });
+  document.querySelectorAll('#viewScrum .col-drop[data-status]').forEach(col => {
+    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+    col.addEventListener('drop', e => {
+      e.preventDefault(); col.classList.remove('over');
+      const action = acoes.find(item => item.id === (dragId || e.dataTransfer.getData('text/plain')));
+      if (action && action.status !== col.dataset.status) {
+        action.status = col.dataset.status; persist(); render();
+        toast(`“${action.oque}” → ${col.querySelector('h3').textContent.trim()}`);
+      }
+      dragId = null;
+    });
+  });
 }
 
 /* ---------- LISTA 5W2H ---------- */
@@ -554,10 +696,14 @@ function render() {
   $('countInfo').textContent = `${lista.length} de ${acoes.length} ações`;
   $('viewKanban').classList.toggle('hidden', view !== 'kanban');
   $('viewLista').classList.toggle('hidden', view !== 'lista');
+  $('viewScrum').classList.toggle('hidden', view !== 'scrum');
   const on = 'bg-white shadow text-violet-700', off = 'text-slate-500 hover:text-slate-800';
   $('btnKanban').className = `px-4 py-1.5 rounded-lg text-sm font-semibold transition ${view === 'kanban' ? on : off}`;
   $('btnLista').className = `px-4 py-1.5 rounded-lg text-sm font-semibold transition ${view === 'lista' ? on : off}`;
-  if (view === 'kanban') renderKanban(lista); else renderLista(lista);
+  $('btnScrum').className = `px-4 py-1.5 rounded-lg text-sm font-semibold transition ${view === 'scrum' ? on : off}`;
+  if (view === 'kanban') renderKanban(lista);
+  else if (view === 'lista') renderLista(lista);
+  else renderScrum(lista);
 }
 
 function setView(v) { view = v; safeSet(KEY_VIEW, v); render(); }
@@ -607,6 +753,61 @@ function deleteAction() {
   }
 }
 
+function openStoryModal(id) {
+  editingStoryId = id || null;
+  const story = id ? historias.find(item => item.id === id) : null;
+  if (id && !story) { toast('Essa história não foi encontrada.'); return; }
+  $('storyTitle').value = story ? story.title : '';
+  $('storyDetails').value = story ? story.details : '';
+  $('storyQuem').value = story ? story.quem : '';
+  $('storyModalTitle').textContent = id ? 'Editar história de usuário' : 'Nova história de usuário';
+  $('btnDeleteStory').classList.toggle('hidden', !id);
+  $('storyModal').classList.remove('hidden'); $('storyModal').classList.add('flex');
+  setTimeout(() => $('storyTitle').focus(), 50);
+}
+
+function closeStoryModal() {
+  $('storyModal').classList.add('hidden'); $('storyModal').classList.remove('flex');
+  editingStoryId = null;
+}
+
+function saveStory() {
+  const title = $('storyTitle').value.trim();
+  if (!title) { toast('Informe o título da história.'); $('storyTitle').focus(); return; }
+  const details = $('storyDetails').value.trim();
+  const quem = $('storyQuem').value.trim();
+  if (editingStoryId) {
+    const story = historias.find(item => item.id === editingStoryId);
+    if (!story) { toast('Essa história não foi encontrada.'); return; }
+    Object.assign(story, { title, details, quem });
+  } else {
+    historias.push({ id: 's' + Date.now().toString(36), title, details, quem });
+  }
+  persistStories(); closeStoryModal(); render(); toast('História salva ✔');
+}
+
+function deleteStory(id) {
+  const storyId = id || editingStoryId;
+  const story = historias.find(item => item.id === storyId);
+  if (!story || !confirm(`Excluir a história “${story.title}”?`)) return;
+  historias = historias.filter(item => item.id !== storyId);
+  persistStories(); closeStoryModal(); render(); toast('História excluída');
+}
+
+function promoteStory(id) {
+  const story = historias.find(item => item.id === id);
+  if (!story) { toast('Essa história não foi encontrada.'); return; }
+  const action = {
+    id: 'a' + Date.now().toString(36), eixo: 'extra', oque: story.title,
+    porque: story.details, onde: '', quando: '', quem: story.quem,
+    status: 'planejamento', quanto: '', obs: ''
+  };
+  historias = historias.filter(item => item.id !== id);
+  acoes.push(action); persist(); persistStories(); buildFilters(); clearFilters();
+  toast('História movida para “A fazer”. Complete os dados 5W2H da ação.');
+  openModal(action.id);
+}
+
 /* =====================================================================
    8) EXPORTAR / IMPORTAR (JSON e CSV)
    ===================================================================== */
@@ -619,7 +820,11 @@ function download(nome, conteudo, tipo) {
 }
 const stamp = () => new Date().toISOString().slice(0, 10);
 
-function exportJSON() { download(`planejamento-2027-${stamp()}.json`, JSON.stringify(acoes, null, 2), 'application/json'); toast('JSON exportado'); }
+function exportJSON() {
+  const backup = { acoes, historias };
+  download(`planejamento-2027-${stamp()}.json`, JSON.stringify(backup, null, 2), 'application/json');
+  toast('JSON exportado com ações e histórias');
+}
 
 function exportCSV() {
   // Separador ";" e BOM UTF-8 para abrir corretamente no Excel em português
@@ -662,24 +867,48 @@ function sanitizar(lista) {
   }));
 }
 
+function sanitizarHistorias(lista) {
+  return lista.filter(item => item && item.title).map((item, index) => ({
+    id: String(item.id || 's' + Date.now().toString(36) + index),
+    title: String(item.title), details: String(item.details || ''), quem: String(item.quem || '')
+  }));
+}
+
 $('fileImport').addEventListener('change', (ev) => {
   const f = ev.target.files[0]; if (!f) return;
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const bruto = f.name.toLowerCase().endsWith('.csv') ? parseCSV(reader.result) : JSON.parse(reader.result);
-      const lista = sanitizar(Array.isArray(bruto) ? bruto : []);
-      if (!lista.length) throw new Error('vazio');
-      if (!confirm(`Importar ${lista.length} ações? Isso substitui as ações atuais do painel.`)) return;
-      acoes = lista; persist(); buildFilters(); render(); toast(`${lista.length} ações importadas ✔`);
-    } catch (e) { alert('Não foi possível ler o arquivo. Use um JSON/CSV exportado por este painel.'); }
+      const csv = f.name.toLowerCase().endsWith('.csv');
+      const bruto = csv ? parseCSV(reader.result) : JSON.parse(reader.result);
+      let lista;
+      let historiasImportadas = null;
+      if (Array.isArray(bruto)) lista = sanitizar(bruto);
+      else if (bruto && Array.isArray(bruto.acoes) && Array.isArray(bruto.historias)) {
+        lista = sanitizar(bruto.acoes);
+        historiasImportadas = sanitizarHistorias(bruto.historias);
+      } else throw new Error('Formato de arquivo incompatível.');
+
+      if (!lista.length && !historiasImportadas?.length) throw new Error('Arquivo sem ações ou histórias.');
+      const totalAcoes = `${lista.length} ${lista.length === 1 ? 'ação' : 'ações'}`;
+      const totalHistorias = historiasImportadas
+        ? ` e ${historiasImportadas.length} ${historiasImportadas.length === 1 ? 'história' : 'histórias'}`
+        : '';
+      if (!confirm(`Importar ${totalAcoes}${totalHistorias}? Isso substituirá os dados correspondentes no painel.`)) return;
+      acoes = lista; persist();
+      if (historiasImportadas) { historias = historiasImportadas; persistStories(); }
+      buildFilters(); render(); toast(`Importação concluída: ${totalAcoes}${totalHistorias}.`);
+    } catch (e) {
+      console.error('Falha ao importar dados do painel.', e);
+      alert('Não foi possível ler o arquivo. Use um JSON/CSV exportado por este painel.');
+    }
     ev.target.value = '';
   };
   reader.readAsText(f, 'utf-8');
 });
 
 function resetData() {
-  if (confirm('Restaurar as 32 ações originais? As alterações atuais serão perdidas (exporte antes, se quiser guardar).')) {
+  if (confirm('Restaurar as 32 ações originais? As alterações das ações serão perdidas; as histórias do backlog serão mantidas.')) {
     acoes = JSON.parse(JSON.stringify(DADOS_INICIAIS)); persist(); clearFilters(); buildFilters(); render(); toast('Dados originais restaurados');
   }
 }
@@ -730,7 +959,13 @@ $('fEixo').addEventListener('change', e => { filtros.eixo = e.target.value; rend
 $('fQuem').addEventListener('change', e => { filtros.quem = e.target.value; render(); });
 $('fPrazo').addEventListener('change', e => { filtros.prazo = e.target.value; render(); });
 $('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+$('storyModal').addEventListener('mousedown', e => { if (e.target === $('storyModal')) closeStoryModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (!$('storyModal').classList.contains('hidden')) closeStoryModal();
+    else closeModal();
+  }
+});
 
 buildFilters();
 render();

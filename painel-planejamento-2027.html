@@ -644,39 +644,63 @@ function renderScrum(lista) {
 
 /* ---------- LISTA 5W2H ---------- */
 function renderLista(lista) {
-  const ordem = { e1: 1, e2: 2, e3: 3, e4: 4, extra: 5 };
-  const sorted = [...lista].sort((a, b) => (ordem[a.eixo] - ordem[b.eixo]) || (a.quando || '9999').localeCompare(b.quando || '9999'));
+  const eixosLista = ['e1', 'e2', 'e3', 'e4', 'extra'];
+
+  const secoes = eixosLista.map(eixo => {
+    const e = EIXOS[eixo];
+    const itens = lista
+      .filter(a => (a.eixo || 'extra') === eixo)
+      .sort((a, b) => (a.quando || '9999').localeCompare(b.quando || '9999'));
+    if (!itens.length) return '';
+
+    const linhas = itens.map(a => {
+      const s = STATUS[a.status] || STATUS.planejamento;
+      return `
+      <tr class="row-click align-top" data-id="${esc(a.id)}">
+        <td class="p-3 font-bold">${esc(a.oque)}</td>
+        <td class="p-3 text-slate-600 max-w-[260px]">${esc(a.porque) || '—'}</td>
+        <td class="p-3 text-slate-600">${esc(a.onde) || '—'}</td>
+        <td class="p-3 whitespace-nowrap">${prazoChip(a)}</td>
+        <td class="p-3 text-slate-600">${esc(a.quem) || '—'}</td>
+        <td class="p-3 max-w-[260px]">
+          <select data-status-id="${esc(a.id)}" class="rounded-lg text-xs font-bold px-2 py-1 border-0 cursor-pointer text-white" style="background:${s.color}">
+            ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === a.status ? 'selected' : ''} style="color:#111">${v.label}</option>`).join('')}
+          </select>
+          ${a.obs ? `<div class="text-xs text-slate-500 mt-1">${esc(a.obs)}</div>` : ''}
+        </td>
+        <td class="p-3 text-slate-600">${esc(a.quanto) || '—'}</td>
+      </tr>`;
+    }).join('');
+
+    return `
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <header class="px-4 py-3 flex items-center justify-between gap-3"
+              style="background:${e.soft};border-left:6px solid ${e.color}">
+        <h2 class="font-extrabold text-base" style="color:${e.color === '#38bdf8' ? '#0369a1' : e.color}">
+          ${esc(e.label)}
+        </h2>
+        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-white/80"
+              style="color:${e.color === '#38bdf8' ? '#0369a1' : e.color}">
+          ${itens.length} ${itens.length === 1 ? 'ação' : 'ações'}
+        </span>
+      </header>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm min-w-[1100px]">
+          <thead>
+            <tr class="text-left text-xs uppercase tracking-wide text-slate-500 bg-slate-50">
+              <th class="p-3">O quê</th><th class="p-3">Por quê</th><th class="p-3">Onde</th>
+              <th class="p-3">Quando</th><th class="p-3">Quem</th><th class="p-3">Como / Status</th><th class="p-3">Quanto / Fonte</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">${linhas}</tbody>
+        </table>
+      </div>
+    </section>`;
+  }).join('');
+
   $('viewLista').innerHTML = `
-  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
-    <table class="w-full text-sm min-w-[1100px]">
-      <thead>
-        <tr class="text-left text-xs uppercase tracking-wide text-slate-500 bg-slate-50">
-          <th class="p-3">Eixo</th><th class="p-3">O quê</th><th class="p-3">Por quê</th><th class="p-3">Onde</th>
-          <th class="p-3">Quando</th><th class="p-3">Quem</th><th class="p-3">Como / Status</th><th class="p-3">Quanto / Fonte</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100">
-        ${sorted.map(a => {
-          const e = EIXOS[a.eixo] || EIXOS.extra, s = STATUS[a.status] || STATUS.planejamento;
-          return `
-          <tr class="row-click align-top" data-id="${esc(a.id)}">
-            <td class="p-3" style="border-left:5px solid ${e.color}">${tagEixo(a.eixo)}</td>
-            <td class="p-3 font-bold">${esc(a.oque)}</td>
-            <td class="p-3 text-slate-600 max-w-[260px]">${esc(a.porque)}</td>
-            <td class="p-3 text-slate-600">${esc(a.onde)}</td>
-            <td class="p-3 whitespace-nowrap">${prazoChip(a)}</td>
-            <td class="p-3 text-slate-600">${esc(a.quem) || '—'}</td>
-            <td class="p-3 max-w-[260px]">
-              <select data-status-id="${esc(a.id)}" class="rounded-lg text-xs font-bold px-2 py-1 border-0 cursor-pointer text-white" style="background:${s.color}">
-                ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === a.status ? 'selected' : ''} style="color:#111">${v.label}</option>`).join('')}
-              </select>
-              ${a.obs ? `<div class="text-xs text-slate-500 mt-1">${esc(a.obs)}</div>` : ''}
-            </td>
-            <td class="p-3 text-slate-600">${esc(a.quanto) || '—'}</td>
-          </tr>`;
-        }).join('') || '<tr><td colspan="8" class="p-8 text-center text-slate-400">Nenhuma ação encontrada com os filtros atuais.</td></tr>'}
-      </tbody>
-    </table>
+  <div class="space-y-5">
+    ${secoes || '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400">Nenhuma ação encontrada com os filtros atuais.</div>'}
   </div>`;
 
   document.querySelectorAll('#viewLista tr[data-id]').forEach(tr => tr.addEventListener('click', () => openModal(tr.dataset.id)));
